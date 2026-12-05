@@ -6,8 +6,9 @@ node_modules/
 .env.local
 .env.*.local
 
-# Firebase CLI & emulator artifacts
+# Firebase CLI, Vercel & emulator artifacts
 .firebase/
+.vercel/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
@@ -25,3 +26,5 @@ Thumbs.db
 # Never commit service account / admin SDK private keys
 *service-account*.json
 *firebase-adminsdk*.json
+
+.vercel

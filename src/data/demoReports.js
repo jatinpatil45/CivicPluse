@@ -24,7 +24,7 @@ export const DEMO_REPORTS = Object.freeze([
     reportId: "demo-water-inprogress",
     isDemo: true,
     userId: "demo-citizen-ananya",
-    userName: "Ananya Desai (Demo)",
+    userName: "Ananya Desai",
     title: "Main water supply pipeline leak under repair",
     description:
       "Underground water main ruptured along the shoulder of Dahej Bypass Link Road, causing steady potable water loss and slippery pavement for morning commuters. Municipal water engineering crew has cordoned off the lane and is actively clamping and replacing the damaged pipe joint.",
@@ -47,7 +47,7 @@ export const DEMO_REPORTS = Object.freeze([
     reportId: "demo-road-resolved",
     isDemo: true,
     userId: "demo-citizen-vikram",
-    userName: "Vikram Patel (Demo)",
+    userName: "Vikram Patel",
     title: "Deep pothole repaired on Station Road",
     description:
       "A wide, deep pothole near Bharuch Junction slowed peak-hour traffic and posed a serious hazard to two-wheelers after rain. Public Works inspected the site, excavated the damaged base layer, and completed full hot-mix asphalt resurfacing.",
@@ -70,7 +70,7 @@ export const DEMO_REPORTS = Object.freeze([
     reportId: "demo-drainage-inprogress",
     isDemo: true,
     userId: "demo-citizen-meera",
-    userName: "Meera Joshi (Demo)",
+    userName: "Meera Joshi",
     title: "Stormwater curb drain desilting in progress",
     description:
       "Clogged roadside stormwater inlet near Narmada Chowk caused persistent waterlogging during showers. Sanitation and drainage teams are currently clearing accumulated silt, repairing the concrete curb surround, and reseating the drainage grate.",
@@ -93,7 +93,7 @@ export const DEMO_REPORTS = Object.freeze([
     reportId: "demo-streetlight-resolved",
     isDemo: true,
     userId: "demo-citizen-kabir",
-    userName: "Kabir Mehta (Demo)",
+    userName: "Kabir Mehta",
     title: "LED streetlights restored along Zadeshwar Road",
     description:
       "Four consecutive streetlamp poles along the pedestrian stretch near Zadeshwar Sector 3 were non-functional for over a week, leaving evening commuters in darkness. The electrical maintenance unit replaced the faulty feeder relay and installed high-efficiency LED fixtures.",

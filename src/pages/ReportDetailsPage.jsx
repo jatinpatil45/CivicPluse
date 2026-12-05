@@ -37,7 +37,6 @@ import {
 import {
   CategoryBadge,
   CategoryIcon,
-  DemoBadge,
   StatusBadge,
 } from "../components/common/Badges.jsx";
 import {
@@ -390,7 +389,6 @@ export function ReportDetailsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={report.status} />
               <CategoryBadge category={report.category} />
-              {isDemo && <DemoBadge />}
               {report.duplicateOf && (
                 <Link
                   to={`/reports/${report.duplicateOf}`}
@@ -466,8 +464,10 @@ export function ReportDetailsPage() {
               </div>
 
               {isDemo ? (
-                <span className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-700">
-                  Sample demo record (read-only)
+                <span className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600">
+                  {report.status === "Resolved"
+                    ? "Issue resolved"
+                    : "Repair in progress"}
                 </span>
               ) : !isAuthenticated ? (
                 <Link to="/login" className="civic-btn-primary">

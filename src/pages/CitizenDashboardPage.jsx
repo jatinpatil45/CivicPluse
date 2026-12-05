@@ -26,7 +26,6 @@ import { formatRelativeTime, getInitials } from "../utils/formatters.js";
 import { StatCard } from "../components/common/StatCard.jsx";
 import {
   CategoryBadge,
-  DemoBadge,
   PriorityBadge,
   StatusBadge,
 } from "../components/common/Badges.jsx";
@@ -388,12 +387,9 @@ export function CitizenDashboardPage() {
                             />
                           )}
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <p className="truncate text-sm font-semibold text-slate-900">
-                                {report.title}
-                              </p>
-                              {report.isDemo && <DemoBadge />}
-                            </div>
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {report.title}
+                            </p>
                             <p className="mt-0.5 truncate text-xs text-slate-500">
                               {report.category} · {report.address} ·{" "}
                               {formatRelativeTime(report.createdAt)}
@@ -497,15 +493,12 @@ export function CitizenDashboardPage() {
                   {combinedRecentUpdates.map((upd) => (
                     <li key={upd.updateId || upd.id} className="relative">
                       <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-teal-500 ring-4 ring-white" />
-                      <div className="flex items-center gap-1.5">
-                        <Link
-                          to={`/reports/${upd.reportId}`}
-                          className="text-xs font-bold text-navy-900 hover:text-teal-700 line-clamp-1"
-                        >
-                          {reportTitleById.get(upd.reportId) || `Report #${upd.reportId.slice(0, 6)}`}
-                        </Link>
-                        {upd.isDemo && <DemoBadge />}
-                      </div>
+                      <Link
+                        to={`/reports/${upd.reportId}`}
+                        className="text-xs font-bold text-navy-900 hover:text-teal-700 line-clamp-1"
+                      >
+                        {reportTitleById.get(upd.reportId) || `Report #${upd.reportId.slice(0, 6)}`}
+                      </Link>
                       <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
                         <span>{upd.oldStatus}</span>
                         <span>→</span>

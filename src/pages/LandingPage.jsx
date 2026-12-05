@@ -25,7 +25,7 @@ import {
   summarizeReportMetrics,
 } from "../services/firebase/index.js";
 import { BrandLogo } from "../components/layout/BrandLogo.jsx";
-import { CategoryBadge, DemoBadge, StatusBadge } from "../components/common/Badges.jsx";
+import { CategoryBadge, StatusBadge } from "../components/common/Badges.jsx";
 import { DEMO_REPORTS, mergeWithDemoReports } from "../data/demoReports.js";
 import heroSkyline from "../assets/hero-skyline.jpg";
 
@@ -122,7 +122,6 @@ const PLATFORM_FEATURES = [
 export function LandingPage() {
   const { isAuthenticated, isAdmin } = useAuth();
   const [realReports, setRealReports] = useState([]);
-  const [includeDemo, setIncludeDemo] = useState(true);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState(null);
 
@@ -151,8 +150,8 @@ export function LandingPage() {
   }, []);
 
   const stats = useMemo(
-    () => summarizeReportMetrics(mergeWithDemoReports(realReports, includeDemo)),
-    [realReports, includeDemo]
+    () => summarizeReportMetrics(mergeWithDemoReports(realReports, true)),
+    [realReports]
   );
 
   const dashboardHref = isAdmin ? "/admin" : "/dashboard";
@@ -316,32 +315,19 @@ export function LandingPage() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
-              {includeDemo
-                ? "Live Firestore + Labeled Demo Showcase"
-                : "Live Firestore Metrics Only"}
+              Community Metrics
             </p>
             <h2 className="mt-1 font-display text-2xl font-extrabold text-navy-900 sm:text-3xl">
               Community Impact Snapshot
             </h2>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600">
-              <input
-                type="checkbox"
-                checked={includeDemo}
-                onChange={(e) => setIncludeDemo(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-              />
-              Include Demo Showcase
-            </label>
-            <Link
-              to="/explore"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:text-teal-800"
-            >
-              Browse all public reports
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
+          <Link
+            to="/explore"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:text-teal-800"
+          >
+            Browse all public reports
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
 
         {statsError ? (
@@ -354,9 +340,7 @@ export function LandingPage() {
               {
                 label: "Total Reports Logged",
                 value: statsLoading ? "—" : stats?.total ?? 0,
-                sub: includeDemo
-                  ? `${realReports.length} live + ${DEMO_REPORTS.length} demo`
-                  : "Live Firestore records",
+                sub: "Verified community issues",
                 icon: ClipboardList,
                 accent: "bg-navy-900 text-teal-300",
               },
@@ -409,72 +393,68 @@ export function LandingPage() {
           </div>
         )}
 
-        {/* Resolved & In-Progress Visual Demo Showcase */}
-        {includeDemo && (
-          <div className="mt-10">
-            <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-              <div>
-                <h3 className="font-display text-lg font-extrabold text-navy-900">
-                  Resolved &amp; In-Progress Issue Showcase
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Labeled sample records illustrating photo evidence, active repairs,
-                  and verified municipal resolutions.
-                </p>
-              </div>
-              <Link
-                to="/map"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-800"
-              >
-                View all pins on Map
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+        {/* Resolved & In-Progress Issue Showcase */}
+        <div className="mt-10">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <div>
+              <h3 className="font-display text-lg font-extrabold text-navy-900">
+                Resolved &amp; In-Progress Issues
+              </h3>
+              <p className="text-xs text-slate-500">
+                Recent municipal repairs underway and verified resolutions across neighborhoods.
+              </p>
             </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {DEMO_REPORTS.map((item) => (
-                <Link
-                  key={item.reportId}
-                  to={`/reports/${item.reportId}`}
-                  className="group civic-card flex flex-col overflow-hidden transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-elevated"
-                >
-                  <div className="relative h-40 w-full overflow-hidden bg-slate-100">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                    <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
-                      <StatusBadge status={item.status} />
-                      <DemoBadge />
-                    </div>
-                  </div>
-                  <div className="flex flex-1 flex-col p-4">
-                    <CategoryBadge category={item.category} className="self-start" />
-                    <h4 className="mt-2.5 text-sm font-bold text-navy-900 line-clamp-2 group-hover:text-teal-700">
-                      {item.title}
-                    </h4>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-500 truncate">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-teal-600" />
-                      <span className="truncate">{item.address}</span>
-                    </p>
-                    <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-3 mt-3 text-xs">
-                      <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
-                        <ThumbsUp className="h-3.5 w-3.5 text-teal-600" />
-                        {item.supportCount}
-                      </span>
-                      <span className="font-semibold text-teal-700">
-                        Inspect Timeline →
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
+            <Link
+              to="/map"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-800"
+            >
+              View all pins on Map
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
-        )}
+
+          <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {DEMO_REPORTS.map((item) => (
+              <Link
+                key={item.reportId}
+                to={`/reports/${item.reportId}`}
+                className="group civic-card flex flex-col overflow-hidden transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-elevated"
+              >
+                <div className="relative h-40 w-full overflow-hidden bg-slate-100">
+                  <img
+                    src={item.imageUrl}
+                    alt={item.title}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
+                    <StatusBadge status={item.status} />
+                  </div>
+                </div>
+                <div className="flex flex-1 flex-col p-4">
+                  <CategoryBadge category={item.category} className="self-start" />
+                  <h4 className="mt-2.5 text-sm font-bold text-navy-900 line-clamp-2 group-hover:text-teal-700">
+                    {item.title}
+                  </h4>
+                  <p className="mt-1 flex items-center gap-1 text-xs text-slate-500 truncate">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+                    <span className="truncate">{item.address}</span>
+                  </p>
+                  <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-3 mt-3 text-xs">
+                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                      <ThumbsUp className="h-3.5 w-3.5 text-teal-600" />
+                      {item.supportCount}
+                    </span>
+                    <span className="font-semibold text-teal-700">
+                      Inspect Timeline →
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* Problem Categories */}

@@ -25,7 +25,6 @@ export function MapPage() {
   const [category, setCategory] = useState("All");
   const [status, setStatus] = useState("All");
   const [colorBy, setColorBy] = useState("status"); // "status" | "category"
-  const [includeDemo, setIncludeDemo] = useState(true);
   const [userLocation, setUserLocation] = useState(null);
   const [locating, setLocating] = useState(false);
 
@@ -63,8 +62,8 @@ export function MapPage() {
   }, []);
 
   const combinedReports = useMemo(
-    () => mergeWithDemoReports(reports, includeDemo),
-    [reports, includeDemo]
+    () => mergeWithDemoReports(reports, true),
+    [reports]
   );
 
   const filteredReports = useMemo(() => {
@@ -215,23 +214,12 @@ export function MapPage() {
 
           {/* Legend & Count Footer */}
           <div className="civic-card flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-700">
-              <span className="inline-flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-teal-600" />
-                <span>
-                  {filteredReports.length} geolocated report
-                  {filteredReports.length === 1 ? "" : "s"} plotted
-                </span>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <MapPin className="h-4 w-4 text-teal-600" />
+              <span>
+                {filteredReports.length} geolocated report
+                {filteredReports.length === 1 ? "" : "s"} plotted
               </span>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-500">
-                <input
-                  type="checkbox"
-                  checked={includeDemo}
-                  onChange={(e) => setIncludeDemo(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                />
-                Include Demo Showcase
-              </label>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">

@@ -47,7 +47,6 @@ import {
 import { StatCard } from "../components/common/StatCard.jsx";
 import {
   CategoryBadge,
-  DemoBadge,
   PriorityBadge,
   StatusBadge,
 } from "../components/common/Badges.jsx";
@@ -84,7 +83,6 @@ export function AdminDashboardPage() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
   const [sortBy, setSortBy] = useState("priority");
-  const [includeDemo, setIncludeDemo] = useState(true);
 
   // Active review drawer state
   const [selectedReport, setSelectedReport] = useState(null);
@@ -132,8 +130,8 @@ export function AdminDashboardPage() {
   }, []);
 
   const combinedReports = useMemo(
-    () => mergeWithDemoReports(reports, includeDemo),
-    [reports, includeDemo]
+    () => mergeWithDemoReports(reports, true),
+    [reports]
   );
 
   const enrichedReports = useMemo(() => {
@@ -392,26 +390,15 @@ export function AdminDashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 shadow-sm">
-            <input
-              type="checkbox"
-              checked={includeDemo}
-              onChange={(e) => setIncludeDemo(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-            />
-            Include Demo Showcase
-          </label>
-          <button
-            type="button"
-            onClick={loadReports}
-            disabled={loading}
-            className="civic-btn-secondary"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-            Refresh Data
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={loadReports}
+          disabled={loading}
+          className="civic-btn-secondary"
+        >
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          Refresh Data
+        </button>
       </div>
 
       {error && (
@@ -724,12 +711,9 @@ export function AdminDashboardPage() {
                       className="transition hover:bg-slate-50/80"
                     >
                       <td className="px-5 py-3.5 max-w-xs">
-                        <div className="flex items-center gap-1.5">
-                          <p className="truncate font-bold text-navy-900">
-                            {report.title}
-                          </p>
-                          {report.isDemo && <DemoBadge />}
-                        </div>
+                        <p className="truncate font-bold text-navy-900">
+                          {report.title}
+                        </p>
                         <p className="mt-0.5 truncate text-xs text-slate-500">
                           {report.address} · by {report.userName || "Citizen"}
                         </p>
@@ -847,13 +831,12 @@ export function AdminDashboardPage() {
                 compact
               />
 
-              {/* Status Update Form (Real Firestore reports only) */}
+              {/* Status Update Form */}
               {selectedReport.isDemo ? (
-                <div className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-xs leading-relaxed text-violet-900">
-                  <strong>Read-Only Demo Showcase Record:</strong> This sample
-                  issue illustrates resolved and in-progress municipal workflows.
-                  Select a live citizen report to publish official status updates
-                  to Cloud Firestore.
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
+                  This archived showcase record is read-only. Select a live
+                  citizen submission to publish new status updates to Cloud
+                  Firestore.
                 </div>
               ) : (
               <form

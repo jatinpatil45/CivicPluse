@@ -13,7 +13,7 @@ import {
 } from "./LeafletSetup.js";
 import { isValidCoordinates } from "../../utils/formatters.js";
 import { evaluateSmartPriority } from "../../services/priorityEngine.js";
-import { DemoBadge, PriorityBadge, StatusBadge } from "../common/Badges.jsx";
+import { PriorityBadge, StatusBadge } from "../common/Badges.jsx";
 
 function FitReportsBounds({ reports, userLocation }) {
   const map = useMap();
@@ -115,7 +115,6 @@ export function IssuesMapView({
                     <div className="p-3.5 space-y-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <StatusBadge status={report.status} />
-                        {report.isDemo && <DemoBadge />}
                         <PriorityBadge
                           category={priority.category}
                           score={priority.score}

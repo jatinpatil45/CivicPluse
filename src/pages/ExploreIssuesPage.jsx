@@ -26,7 +26,6 @@ import { formatRelativeTime } from "../utils/formatters.js";
 import {
   CategoryBadge,
   CategoryIcon,
-  DemoBadge,
   PriorityBadge,
   StatusBadge,
 } from "../components/common/Badges.jsx";
@@ -48,7 +47,6 @@ export function ExploreIssuesPage() {
   const [sortBy, setSortBy] = useState("newest"); // "newest" | "priority"
   const [searchQuery, setSearchQuery] = useState("");
   const deferredSearchQuery = useDeferredValue(searchQuery);
-  const [includeDemo, setIncludeDemo] = useState(true);
 
   const [reports, setReports] = useState([]);
   const [cursor, setCursor] = useState(null);
@@ -153,8 +151,8 @@ export function ExploreIssuesPage() {
   }
 
   const combinedReports = useMemo(
-    () => mergeWithDemoReports(reports, includeDemo),
-    [reports, includeDemo]
+    () => mergeWithDemoReports(reports, true),
+    [reports]
   );
 
   const displayedReports = useMemo(() => {
@@ -361,21 +359,11 @@ export function ExploreIssuesPage() {
         />
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>
               Showing <strong className="text-slate-800">{displayedReports.length}</strong>{" "}
               issue{displayedReports.length === 1 ? "" : "s"}
-              {includeDemo && " (real submissions + labeled demo showcase)"}
             </span>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600">
-              <input
-                type="checkbox"
-                checked={includeDemo}
-                onChange={(e) => setIncludeDemo(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-              />
-              Include Demo Showcase
-            </label>
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -405,9 +393,8 @@ export function ExploreIssuesPage() {
                         </span>
                       </div>
                     )}
-                    <div className="absolute left-3 top-3 flex items-center gap-1.5">
+                    <div className="absolute left-3 top-3">
                       <StatusBadge status={report.status} />
-                      {report.isDemo && <DemoBadge />}
                     </div>
                   </div>
 

@@ -2,6 +2,8 @@
 
 > **Report. Prioritize. Resolve.**  
 > A community-driven public issue reporting, prioritization, and civic resolution management platform built with React, Vite, Tailwind CSS, React Leaflet, OpenStreetMap, and Firebase.
+>
+> **Live Demo:** https://civicpluse-mu.vercel.app/
 
 ---
 
@@ -146,17 +148,26 @@ See [`SETUP_GUIDE.md`](./SETUP_GUIDE.md#6-vercel-deployment-guide) for full Verc
 
 ## 9. Screenshots
 
-Capture screenshots of your running app and place them in `docs/screenshots/` to populate your hackathon showcase:
+Captured directly from the live production deployment at [civicpluse-mu.vercel.app](https://civicpluse-mu.vercel.app/):
 
-| Screen | Route | Preview |
-| :--- | :--- | :--- |
-| **Landing Page (Hero & Live Impact)** | `/` | ![Landing Page](docs/screenshots/landing.png) |
-| **Citizen Dashboard** | `/dashboard` | ![Citizen Dashboard](docs/screenshots/citizen-dashboard.png) |
-| **Report an Issue (Map Picker & Priority Preview)** | `/report` | ![Report Issue](docs/screenshots/report-issue.png) |
-| **Explore Community Issues** | `/explore` | ![Explore Issues](docs/screenshots/explore.png) |
-| **Interactive OpenStreetMap** | `/map` | ![Issue Map](docs/screenshots/issue-map.png) |
-| **Report Details & Smart Priority Breakdown** | `/reports/:reportId` | ![Report Details](docs/screenshots/report-details.png) |
-| **Admin Dashboard & Analytics** | `/admin` | ![Admin Dashboard](docs/screenshots/admin-dashboard.png) |
+### Landing Page (`/`)
+![CivicPulse Landing Page](docs/screenshots/landing.png)
+
+### Explore Community Issues (`/explore`)
+![Explore Community Issues](docs/screenshots/explore.png)
+
+### Interactive Issue Map (`/map`)
+![Interactive Issue Map](docs/screenshots/issue-map.png)
+
+### Report Details & Smart Priority Breakdown (`/reports/:reportId`)
+![Report Details and Priority Breakdown](docs/screenshots/report-details.png)
+
+### Authentication (`/login` & `/register`)
+| Sign In (`/login`) | Citizen Registration (`/register`) |
+| :---: | :---: |
+| ![CivicPulse Login](docs/screenshots/login.png) | ![CivicPulse Register](docs/screenshots/register.png) |
+
+> Authenticated dashboards (`/dashboard`, `/report`, `/profile`) and the role-protected Admin Console (`/admin`) are live after signing in at [civicpluse-mu.vercel.app/login](https://civicpluse-mu.vercel.app/login).
 
 ---
 

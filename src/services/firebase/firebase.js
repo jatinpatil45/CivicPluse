@@ -8,10 +8,34 @@ import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
 /**
- * Reads an environment variable across both Vite (browser) and Node.js (validation scripts).
- * Never hardcodes or invents credentials.
+ * Explicit static Vite import.meta.env map so production bundlers always inline
+ * configured VITE_* values cleanly, with process.env fallback for Node.js scripts.
  */
+function readStaticViteEnv() {
+  const env = typeof import.meta !== "undefined" && import.meta.env ? import.meta.env : {};
+  return {
+    VITE_FIREBASE_API_KEY: env.VITE_FIREBASE_API_KEY,
+    VITE_FIREBASE_AUTH_DOMAIN: env.VITE_FIREBASE_AUTH_DOMAIN,
+    VITE_FIREBASE_PROJECT_ID: env.VITE_FIREBASE_PROJECT_ID,
+    VITE_FIREBASE_STORAGE_BUCKET: env.VITE_FIREBASE_STORAGE_BUCKET,
+    VITE_FIREBASE_MESSAGING_SENDER_ID: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    VITE_FIREBASE_APP_ID: env.VITE_FIREBASE_APP_ID,
+    VITE_FIREBASE_STORAGE_ENABLED: env.VITE_FIREBASE_STORAGE_ENABLED,
+    VITE_CLOUDINARY_CLOUD_NAME: env.VITE_CLOUDINARY_CLOUD_NAME,
+    VITE_CLOUDINARY_UPLOAD_PRESET: env.VITE_CLOUDINARY_UPLOAD_PRESET,
+  };
+}
+
+const STATIC_VITE_ENV = readStaticViteEnv();
+
 export function getEnvVar(key) {
+  if (
+    Object.prototype.hasOwnProperty.call(STATIC_VITE_ENV, key) &&
+    STATIC_VITE_ENV[key] !== undefined
+  ) {
+    return STATIC_VITE_ENV[key];
+  }
+
   if (
     typeof import.meta !== "undefined" &&
     import.meta.env &&
@@ -51,42 +75,63 @@ function readAndValidateFirebaseConfig() {
   }
 
   if (missingKeys.length > 0) {
-    throw new Error(
-      `[CivicPulse Firebase] Missing required environment variable(s): ${missingKeys.join(
-        ", "
-      )}. Copy .env.example to .env and populate values from your Firebase Web App settings.`
-    );
+    const message = `[CivicPulse Firebase] Missing required environment variable(s): ${missingKeys.join(
+      ", "
+    )}. Add them to .env locally or to Vercel Project Settings -> Environment Variables and redeploy.`;
+
+    // In Node.js validation scripts, fail immediately; in browsers, let App render a helpful screen instead of a blank page.
+    if (typeof window === "undefined") {
+      throw new Error(message);
+    }
+
+    return {
+      config: null,
+      error: message,
+      missingKeys,
+    };
   }
 
-  return Object.freeze({
-    apiKey: getEnvVar("VITE_FIREBASE_API_KEY").trim(),
-    authDomain: getEnvVar("VITE_FIREBASE_AUTH_DOMAIN").trim(),
-    projectId: getEnvVar("VITE_FIREBASE_PROJECT_ID").trim(),
-    storageBucket: getEnvVar("VITE_FIREBASE_STORAGE_BUCKET").trim(),
-    messagingSenderId: getEnvVar("VITE_FIREBASE_MESSAGING_SENDER_ID").trim(),
-    appId: getEnvVar("VITE_FIREBASE_APP_ID").trim(),
-  });
+  return {
+    config: Object.freeze({
+      apiKey: getEnvVar("VITE_FIREBASE_API_KEY").trim(),
+      authDomain: getEnvVar("VITE_FIREBASE_AUTH_DOMAIN").trim(),
+      projectId: getEnvVar("VITE_FIREBASE_PROJECT_ID").trim(),
+      storageBucket: getEnvVar("VITE_FIREBASE_STORAGE_BUCKET").trim(),
+      messagingSenderId: getEnvVar("VITE_FIREBASE_MESSAGING_SENDER_ID").trim(),
+      appId: getEnvVar("VITE_FIREBASE_APP_ID").trim(),
+    }),
+    error: null,
+    missingKeys: [],
+  };
 }
 
-export const firebaseConfig = readAndValidateFirebaseConfig();
+const initResult = readAndValidateFirebaseConfig();
 
-export const app =
-  getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+export const firebaseConfig = initResult.config;
+export const firebaseInitError = initResult.error;
+export const missingFirebaseEnvKeys = initResult.missingKeys;
+export const isFirebaseConfigured = Boolean(firebaseConfig);
 
-export const auth = getAuth(app);
-export const db = getFirestore(app);
+export const app = firebaseConfig
+  ? getApps().length > 0
+    ? getApp()
+    : initializeApp(firebaseConfig)
+  : null;
+
+export const auth = app ? getAuth(app) : null;
+export const db = app ? getFirestore(app) : null;
 
 /**
  * Firebase Storage may be unavailable on projects remaining on the free Spark plan.
- * Set VITE_FIREBASE_STORAGE_ENABLED=false in .env to explicitly bypass Firebase Storage
- * and use the fallback handler in storage.js.
+ * Set VITE_FIREBASE_STORAGE_ENABLED=false in .env or Vercel to explicitly bypass
+ * Firebase Storage and use the fallback handler in storage.js.
  */
 export const isStorageEnabled =
-  Boolean(firebaseConfig.storageBucket) &&
+  Boolean(app && firebaseConfig?.storageBucket) &&
   String(getEnvVar("VITE_FIREBASE_STORAGE_ENABLED") ?? "true").toLowerCase() !==
     "false";
 
-export const storage = isStorageEnabled ? getStorage(app) : null;
+export const storage = isStorageEnabled && app ? getStorage(app) : null;
 
 if (storage) {
   // Bound upload/operation retry timeouts so unprovisioned Spark-plan buckets
@@ -102,14 +147,13 @@ let persistenceInitPromise = null;
  * Safely no-ops in non-browser environments (such as Node.js validation scripts).
  */
 export function ensureAuthPersistence() {
-  if (typeof window === "undefined") {
+  if (typeof window === "undefined" || !auth) {
     return Promise.resolve();
   }
 
   if (!persistenceInitPromise) {
     persistenceInitPromise = setPersistence(auth, browserLocalPersistence).catch(
       (error) => {
-        // Reset so callers can retry if browser storage becomes available later.
         persistenceInitPromise = null;
         throw error;
       }

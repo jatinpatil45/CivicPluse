@@ -4,7 +4,10 @@ export {
   db,
   ensureAuthPersistence,
   firebaseConfig,
+  firebaseInitError,
+  isFirebaseConfigured,
   isStorageEnabled,
+  missingFirebaseEnvKeys,
   storage,
 } from "./firebase.js";
 

@@ -35,12 +35,12 @@ const CATEGORY_SAFETY_BASELINE = Object.freeze({
 });
 
 const CATEGORY_COMMUNITY_REACH = Object.freeze({
-  "Water Leakage": 0.9,
-  Roads: 0.85,
-  Drainage: 0.8,
-  "Public Safety": 0.85,
-  Garbage: 0.7,
-  Streetlights: 0.65,
+  "Public Safety": 1.0,
+  "Water Leakage": 0.92,
+  Roads: 0.88,
+  Drainage: 0.82,
+  Garbage: 0.72,
+  Streetlights: 0.68,
   Other: 0.5,
 });
 

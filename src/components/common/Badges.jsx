@@ -105,3 +105,8 @@ export function RoleBadge({ role = "citizen" }) {
 export function getCategoryIcon(category) {
   return (CATEGORY_META[category] || CATEGORY_META.Other).icon;
 }
+
+export function CategoryIcon({ category = "Other", className = "h-5 w-5" }) {
+  const Icon = (CATEGORY_META[category] || CATEGORY_META.Other).icon;
+  return <Icon className={className} aria-hidden="true" />;
+}

@@ -41,8 +41,24 @@ export function MapPage() {
   }, []);
 
   useEffect(() => {
-    loadReports();
-  }, [loadReports]);
+    let active = true;
+    getReportsSnapshot({ limitCount: 200 })
+      .then((items) => {
+        if (!active) return;
+        setReports(items || []);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err?.message || "Failed to load issue markers from Firestore.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredReports = useMemo(() => {
     return reports.filter((r) => {

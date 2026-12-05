@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
@@ -94,14 +94,23 @@ export function ReportIssuePage() {
     [category, severity, urgency, latitude, longitude, existingReports]
   );
 
+  const deferredTitle = useDeferredValue(title);
+  const deferredDescription = useDeferredValue(description);
+
   const duplicateSuggestions = useMemo(
     () =>
       findPotentialDuplicates(
-        { title, description, category, latitude, longitude },
+        {
+          title: deferredTitle,
+          description: deferredDescription,
+          category,
+          latitude,
+          longitude,
+        },
         existingReports,
         { maxResults: 3 }
       ),
-    [title, description, category, latitude, longitude, existingReports]
+    [deferredTitle, deferredDescription, category, latitude, longitude, existingReports]
   );
 
   function handleFileChange(e) {
@@ -331,6 +340,8 @@ export function ReportIssuePage() {
                 type="text"
                 maxLength={150}
                 value={title}
+                aria-invalid={Boolean(fieldErrors.title)}
+                aria-describedby={fieldErrors.title ? "report-title-error" : undefined}
                 onChange={(e) => {
                   setTitle(e.target.value);
                   if (fieldErrors.title) {
@@ -341,7 +352,11 @@ export function ReportIssuePage() {
                 className="civic-input"
               />
               {fieldErrors.title && (
-                <p className="mt-1 text-xs font-medium text-rose-600">
+                <p
+                  id="report-title-error"
+                  role="alert"
+                  className="mt-1 text-xs font-medium text-rose-600"
+                >
                   {fieldErrors.title}
                 </p>
               )}
@@ -412,6 +427,10 @@ export function ReportIssuePage() {
                 rows={4}
                 maxLength={3000}
                 value={description}
+                aria-invalid={Boolean(fieldErrors.description)}
+                aria-describedby={
+                  fieldErrors.description ? "report-description-error" : undefined
+                }
                 onChange={(e) => {
                   setDescription(e.target.value);
                   if (fieldErrors.description) {
@@ -424,7 +443,11 @@ export function ReportIssuePage() {
               <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
                 <span>
                   {fieldErrors.description ? (
-                    <span className="font-medium text-rose-600">
+                    <span
+                      id="report-description-error"
+                      role="alert"
+                      className="font-medium text-rose-600"
+                    >
                       {fieldErrors.description}
                     </span>
                   ) : (
@@ -444,6 +467,8 @@ export function ReportIssuePage() {
                 type="text"
                 maxLength={300}
                 value={address}
+                aria-invalid={Boolean(fieldErrors.address)}
+                aria-describedby={fieldErrors.address ? "report-address-error" : undefined}
                 onChange={(e) => {
                   setAddress(e.target.value);
                   if (fieldErrors.address) {
@@ -454,7 +479,11 @@ export function ReportIssuePage() {
                 className="civic-input"
               />
               {fieldErrors.address && (
-                <p className="mt-1 text-xs font-medium text-rose-600">
+                <p
+                  id="report-address-error"
+                  role="alert"
+                  className="mt-1 text-xs font-medium text-rose-600"
+                >
                   {fieldErrors.address}
                 </p>
               )}

@@ -36,8 +36,8 @@ import {
 } from "../utils/formatters.js";
 import {
   CategoryBadge,
+  CategoryIcon,
   StatusBadge,
-  getCategoryIcon,
 } from "../components/common/Badges.jsx";
 import { PriorityBreakdownCard } from "../components/common/PriorityBreakdownCard.jsx";
 import { ReportMiniMap } from "../components/map/ReportMiniMap.jsx";
@@ -65,37 +65,71 @@ export function ReportDetailsPage() {
   const [editAddress, setEditAddress] = useState("");
   const [editBusy, setEditBusy] = useState(false);
 
+  const uid = user?.uid ?? null;
+
+  const fetchDetailsBundle = useCallback(async () => {
+    if (!reportId) return null;
+    const [reportDoc, updatesList, allRecent] = await Promise.all([
+      getReportById(reportId),
+      getReportUpdates(reportId, { limitCount: 50 }).catch(() => []),
+      getReportsSnapshot({ limitCount: 150 }).catch(() => []),
+    ]);
+
+    let voted = false;
+    if (reportDoc && uid) {
+      voted = await hasUserVoted(reportId, uid);
+    }
+
+    return {
+      reportDoc,
+      updatesList: updatesList || [],
+      allRecent: allRecent || [],
+      voted,
+    };
+  }, [reportId, uid]);
+
   const loadReportDetails = useCallback(async () => {
     if (!reportId) return;
     setLoading(true);
     setError("");
     try {
-      const [reportDoc, updatesList, allRecent] = await Promise.all([
-        getReportById(reportId),
-        getReportUpdates(reportId, { limitCount: 50 }).catch(() => []),
-        getReportsSnapshot({ limitCount: 150 }).catch(() => []),
-      ]);
-
-      setReport(reportDoc);
-      setUpdates(updatesList || []);
-      setContextReports(allRecent || []);
-
-      if (reportDoc && user?.uid) {
-        const voted = await hasUserVoted(reportId, user.uid);
-        setHasVoted(voted);
-      } else {
-        setHasVoted(false);
+      const bundle = await fetchDetailsBundle();
+      if (bundle) {
+        setReport(bundle.reportDoc);
+        setUpdates(bundle.updatesList);
+        setContextReports(bundle.allRecent);
+        setHasVoted(bundle.voted);
       }
     } catch (err) {
       setError(err?.message || "Unable to load report details from Firestore.");
     } finally {
       setLoading(false);
     }
-  }, [reportId, user?.uid]);
+  }, [reportId, fetchDetailsBundle]);
 
   useEffect(() => {
-    loadReportDetails();
-  }, [loadReportDetails]);
+    if (!reportId) return;
+    let active = true;
+    fetchDetailsBundle()
+      .then((bundle) => {
+        if (!active || !bundle) return;
+        setReport(bundle.reportDoc);
+        setUpdates(bundle.updatesList);
+        setContextReports(bundle.allRecent);
+        setHasVoted(bundle.voted);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err?.message || "Unable to load report details from Firestore.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reportId, fetchDetailsBundle]);
 
   const priorityEval = useMemo(() => {
     if (!report) return null;
@@ -226,8 +260,6 @@ export function ReportDetailsPage() {
     );
   }
 
-  const CatIcon = getCategoryIcon(report.category);
-
   return (
     <div className="space-y-6">
       {/* Top Breadcrumb Bar */}
@@ -288,7 +320,7 @@ export function ReportDetailsPage() {
               </div>
             ) : (
               <div className="flex h-56 flex-col items-center justify-center bg-gradient-to-br from-navy-900 to-navy-800 text-teal-300">
-                <CatIcon className="h-12 w-12 opacity-85" />
+                <CategoryIcon category={report.category} className="h-12 w-12 opacity-85" />
                 <p className="mt-2.5 text-xs font-semibold text-slate-300">
                   No photo attached for this {report.category} report
                 </p>

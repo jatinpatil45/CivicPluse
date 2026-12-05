@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   Compass,
@@ -26,6 +26,15 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function onKeyDown(e) {
+      if (e.key === "Escape") setMobileOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
 
   const displayName = profile?.name || user?.displayName || "Citizen";
 
@@ -149,6 +158,13 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen bg-[#F4F7FA]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[10000] focus:rounded-xl focus:bg-teal-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Desktop Dark Navy Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:fixed lg:inset-y-0 bg-navy-900 text-white border-r border-navy-800 shadow-xl z-30">
         <div className="flex h-16 items-center px-5 border-b border-white/10">
@@ -165,6 +181,8 @@ export function AppLayout() {
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
+          aria-expanded={mobileOpen}
+          aria-controls="mobile-nav-drawer"
           className="rounded-xl p-2 text-slate-200 hover:bg-white/10"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -174,11 +192,17 @@ export function AppLayout() {
       {/* Mobile Slide-Over Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div
-            className="fixed inset-0 bg-navy-950/70 backdrop-blur-xs"
+          <button
+            type="button"
+            aria-label="Close navigation backdrop"
+            className="fixed inset-0 h-full w-full cursor-default bg-navy-950/70 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-navy-900 text-white shadow-2xl">
+          <aside
+            id="mobile-nav-drawer"
+            aria-label="Mobile navigation"
+            className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-navy-900 text-white shadow-2xl"
+          >
             <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
               <BrandLogo theme="light" to="/" size="sm" />
               <button
@@ -197,7 +221,11 @@ export function AppLayout() {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 lg:pl-64 pt-14 lg:pt-0 min-w-0">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 lg:pl-64 pt-14 lg:pt-0 min-w-0 focus:outline-none"
+      >
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />
         </div>

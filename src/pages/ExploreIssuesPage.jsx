@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
@@ -25,9 +25,9 @@ import { evaluateSmartPriority } from "../services/priorityEngine.js";
 import { formatRelativeTime } from "../utils/formatters.js";
 import {
   CategoryBadge,
+  CategoryIcon,
   PriorityBadge,
   StatusBadge,
-  getCategoryIcon,
 } from "../components/common/Badges.jsx";
 import { CardSkeleton } from "../components/common/LoadingSkeleton.jsx";
 import { EmptyState, ErrorBanner } from "../components/common/EmptyState.jsx";
@@ -45,6 +45,7 @@ export function ExploreIssuesPage() {
   const [severityFilter, setSeverityFilter] = useState("All");
   const [sortBy, setSortBy] = useState("newest"); // "newest" | "priority"
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearchQuery = useDeferredValue(searchQuery);
 
   const [reports, setReports] = useState([]);
   const [cursor, setCursor] = useState(null);
@@ -53,6 +54,43 @@ export function ExploreIssuesPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
 
+  const queryPage = useCallback(
+    async ({ nextCursor = null } = {}) => {
+      if (sortBy === "priority" && category === "All" && status === "All") {
+        return getReportsByPriority({
+          limitCount: PAGE_SIZE,
+          cursor: nextCursor,
+        });
+      }
+      if (category !== "All" && status !== "All") {
+        return getReportsByCategoryAndStatus({
+          category,
+          status,
+          limitCount: PAGE_SIZE,
+          cursor: nextCursor,
+        });
+      }
+      if (category !== "All") {
+        return getReportsByCategory({
+          category,
+          limitCount: 100,
+        });
+      }
+      if (status !== "All") {
+        return getReportsByStatus({
+          status,
+          limitCount: PAGE_SIZE,
+          cursor: nextCursor,
+        });
+      }
+      return getReportsByCreatedAt({
+        limitCount: PAGE_SIZE,
+        cursor: nextCursor,
+      });
+    },
+    [category, status, sortBy]
+  );
+
   const fetchPage = useCallback(
     async ({ nextCursor = null, append = false } = {}) => {
       if (append) setLoadingMore(true);
@@ -60,38 +98,7 @@ export function ExploreIssuesPage() {
       setError("");
 
       try {
-        let result;
-
-        if (sortBy === "priority" && category === "All" && status === "All") {
-          result = await getReportsByPriority({
-            limitCount: PAGE_SIZE,
-            cursor: nextCursor,
-          });
-        } else if (category !== "All" && status !== "All") {
-          result = await getReportsByCategoryAndStatus({
-            category,
-            status,
-            limitCount: PAGE_SIZE,
-            cursor: nextCursor,
-          });
-        } else if (category !== "All") {
-          result = await getReportsByCategory({
-            category,
-            limitCount: 100,
-          });
-        } else if (status !== "All") {
-          result = await getReportsByStatus({
-            status,
-            limitCount: PAGE_SIZE,
-            cursor: nextCursor,
-          });
-        } else {
-          result = await getReportsByCreatedAt({
-            limitCount: PAGE_SIZE,
-            cursor: nextCursor,
-          });
-        }
-
+        const result = await queryPage({ nextCursor });
         const fetched = result.items || [];
         setReports((prev) => (append ? [...prev, ...fetched] : fetched));
         setCursor(result.lastVisible || null);
@@ -105,12 +112,32 @@ export function ExploreIssuesPage() {
         setLoadingMore(false);
       }
     },
-    [category, status, sortBy]
+    [queryPage]
   );
 
   useEffect(() => {
-    fetchPage({ nextCursor: null, append: false });
-  }, [fetchPage]);
+    let active = true;
+    queryPage({ nextCursor: null })
+      .then((result) => {
+        if (!active) return;
+        setReports(result.items || []);
+        setCursor(result.lastVisible || null);
+        setHasMore(Boolean(result.hasMore));
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err?.message || "Failed to retrieve community reports from Firestore."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [queryPage]);
 
   function handleCategoryChange(nextCategory) {
     setCategory(nextCategory);
@@ -123,7 +150,7 @@ export function ExploreIssuesPage() {
   }
 
   const displayedReports = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
 
     const filtered = reports
       .filter((r) => {
@@ -153,7 +180,7 @@ export function ExploreIssuesPage() {
     }
 
     return filtered;
-  }, [reports, category, status, severityFilter, searchQuery, sortBy]);
+  }, [reports, category, status, severityFilter, deferredSearchQuery, sortBy]);
 
   const hasActiveFilters =
     category !== "All" ||
@@ -336,7 +363,6 @@ export function ExploreIssuesPage() {
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {displayedReports.map(({ report, priority }) => {
               const id = report.reportId || report.id;
-              const CatIcon = getCategoryIcon(report.category);
               return (
                 <Link
                   key={id}
@@ -349,11 +375,13 @@ export function ExploreIssuesPage() {
                       <img
                         src={report.imageUrl}
                         alt={report.title}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                     ) : (
                       <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-navy-900 to-navy-800 text-teal-300">
-                        <CatIcon className="h-10 w-10 opacity-80" />
+                        <CategoryIcon category={report.category} className="h-10 w-10 opacity-80" />
                         <span className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                           {report.category}
                         </span>

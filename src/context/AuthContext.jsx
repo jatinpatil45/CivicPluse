@@ -53,9 +53,11 @@ export function AuthProvider({ children }) {
     return () => unsubscribe();
   }, []);
 
+  const uid = user?.uid ?? null;
+
   const refreshProfile = useCallback(async () => {
-    if (!user?.uid) return null;
-    const latest = await getUserProfile(user.uid);
+    if (!uid) return null;
+    const latest = await getUserProfile(uid);
     if (latest) {
       setProfile(latest);
       if (latest.role === USER_ROLES.ADMIN) {
@@ -63,7 +65,7 @@ export function AuthProvider({ children }) {
       }
     }
     return latest;
-  }, [user?.uid]);
+  }, [uid]);
 
   const register = useCallback(async ({ name, email, password, photoURL }) => {
     authOperationInFlightRef.current = true;
@@ -108,14 +110,14 @@ export function AuthProvider({ children }) {
 
   const saveProfile = useCallback(
     async (updates) => {
-      if (!user?.uid) {
+      if (!uid) {
         throw new Error("You must be signed in to update your profile.");
       }
-      const updated = await updateUserProfile(user.uid, updates);
+      const updated = await updateUserProfile(uid, updates);
       setProfile(updated);
       return updated;
     },
-    [user?.uid]
+    [uid]
   );
 
   const refreshSessionClaims = useCallback(async () => {

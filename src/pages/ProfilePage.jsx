@@ -36,28 +36,48 @@ export function ProfilePage() {
   const [loadingStats, setLoadingStats] = useState(true);
   const [statsError, setStatsError] = useState("");
 
-  useEffect(() => {
-    setNameInput(profile?.name || user?.displayName || "");
-    setPhotoInput(profile?.photoURL || "");
-  }, [profile, user]);
+  const uid = user?.uid ?? null;
 
   const loadActivity = useCallback(async () => {
-    if (!user?.uid) return;
+    if (!uid) return;
     setLoadingStats(true);
     setStatsError("");
     try {
-      const res = await getReportsByUser({ userId: user.uid, limitCount: 100 });
+      const res = await getReportsByUser({ userId: uid, limitCount: 100 });
       setMyReports(res.items || []);
     } catch (err) {
       setStatsError(err?.message || "Failed to load account activity.");
     } finally {
       setLoadingStats(false);
     }
-  }, [user?.uid]);
+  }, [uid]);
 
   useEffect(() => {
-    loadActivity();
-  }, [loadActivity]);
+    if (!uid) return;
+    let active = true;
+    getReportsByUser({ userId: uid, limitCount: 100 })
+      .then((res) => {
+        if (!active) return;
+        setMyReports(res.items || []);
+        setStatsError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setStatsError(err?.message || "Failed to load account activity.");
+      })
+      .finally(() => {
+        if (active) setLoadingStats(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [uid]);
+
+  function openEditForm() {
+    setNameInput(profile?.name || user?.displayName || "");
+    setPhotoInput(profile?.photoURL || "");
+    setEditing(true);
+  }
 
   const metrics = useMemo(() => summarizeReportMetrics(myReports), [myReports]);
 
@@ -161,7 +181,7 @@ export function ProfilePage() {
             {!editing && (
               <button
                 type="button"
-                onClick={() => setEditing(true)}
+                onClick={openEditForm}
                 className="civic-btn-primary text-xs py-2 px-3.5"
               >
                 <Edit3 className="h-3.5 w-3.5" />

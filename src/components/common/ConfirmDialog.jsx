@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { AlertTriangle, X } from "lucide-react";
 
 export function ConfirmDialog({
@@ -11,6 +12,17 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }) {
+  useEffect(() => {
+    if (!open) return;
+    function handleKeyDown(event) {
+      if (event.key === "Escape" && !busy) {
+        onCancel?.();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, busy, onCancel]);
+
   if (!open) return null;
 
   return (
@@ -18,6 +30,7 @@ export function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
+      aria-describedby={description ? "confirm-dialog-desc" : undefined}
       className="fixed inset-0 z-[9990] flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-xs"
     >
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-elevated">
@@ -30,7 +43,7 @@ export function ConfirmDialog({
                   : "bg-teal-50 text-teal-600"
               }`}
             >
-              <AlertTriangle className="h-5 w-5" />
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
             </div>
             <h2
               id="confirm-dialog-title"
@@ -46,12 +59,15 @@ export function ConfirmDialog({
             aria-label="Close dialog"
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {description && (
-          <p className="mt-3 text-sm leading-relaxed text-slate-600">
+          <p
+            id="confirm-dialog-desc"
+            className="mt-3 text-sm leading-relaxed text-slate-600"
+          >
             {description}
           </p>
         )}

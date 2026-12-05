@@ -40,23 +40,34 @@ export function CitizenDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const uid = user?.uid ?? null;
   const displayName = profile?.name || user?.displayName || "Citizen";
 
+  const fetchDashboardData = useCallback(async () => {
+    if (!uid) return null;
+    const [userReportsRes, allReports, updates] = await Promise.all([
+      getReportsByUser({ userId: uid, limitCount: 50 }),
+      getReportsSnapshot({ limitCount: 100 }),
+      getRecentUpdates({ limitCount: 8 }),
+    ]);
+    return {
+      userReports: userReportsRes.items || [],
+      communityReports: allReports || [],
+      updates: updates || [],
+    };
+  }, [uid]);
+
   const loadDashboard = useCallback(async () => {
-    if (!user?.uid) return;
+    if (!uid) return;
     setLoading(true);
     setError("");
-
     try {
-      const [userReportsRes, allReports, updates] = await Promise.all([
-        getReportsByUser({ userId: user.uid, limitCount: 50 }),
-        getReportsSnapshot({ limitCount: 100 }),
-        getRecentUpdates({ limitCount: 8 }),
-      ]);
-
-      setMyReports(userReportsRes.items || []);
-      setCommunityReports(allReports || []);
-      setRecentUpdates(updates || []);
+      const data = await fetchDashboardData();
+      if (data) {
+        setMyReports(data.userReports);
+        setCommunityReports(data.communityReports);
+        setRecentUpdates(data.updates);
+      }
     } catch (err) {
       setError(
         err?.message || "Failed to load your dashboard data from Firestore."
@@ -64,11 +75,32 @@ export function CitizenDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [user?.uid]);
+  }, [uid, fetchDashboardData]);
 
   useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+    if (!uid) return;
+    let active = true;
+    fetchDashboardData()
+      .then((data) => {
+        if (!active || !data) return;
+        setMyReports(data.userReports);
+        setCommunityReports(data.communityReports);
+        setRecentUpdates(data.updates);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err?.message || "Failed to load your dashboard data from Firestore."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [uid, fetchDashboardData]);
 
   const myStats = useMemo(() => summarizeReportMetrics(myReports), [myReports]);
   const communityStats = useMemo(

@@ -151,7 +151,15 @@ export function LandingPage() {
 
   return (
     <div className="min-h-screen bg-[#F4F7FA] text-slate-900">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[10000] focus:rounded-xl focus:bg-teal-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Full-Bleed Twilight Cityscape Hero + Navigation */}
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
       <div className="relative overflow-hidden bg-navy-950 text-white">
         {/* Photorealistic Waterfront Skyline Background */}
         <img
@@ -532,6 +540,7 @@ export function LandingPage() {
       </section>
 
       {/* Footer */}
+      </main>
       <footer className="bg-navy-950 text-slate-400">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <BrandLogo theme="light" to="/" showTagline />

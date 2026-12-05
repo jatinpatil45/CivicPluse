@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -74,6 +74,7 @@ export function AdminDashboardPage() {
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
@@ -105,8 +106,24 @@ export function AdminDashboardPage() {
   }, []);
 
   useEffect(() => {
-    loadReports();
-  }, [loadReports]);
+    let active = true;
+    getReportsSnapshot({ limitCount: 200 })
+      .then((items) => {
+        if (!active) return;
+        setReports(items || []);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err?.message || "Failed to load reports for Admin Dashboard.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const enrichedReports = useMemo(() => {
     return reports.map((report) => ({
@@ -121,9 +138,12 @@ export function AdminDashboardPage() {
       setNextStatus(report.status || "Under Review");
       setNextSeverity(Number(report.severity) || 3);
       setNextUrgency(Number(report.urgency) || 3);
-      setNextPriorityScore(
-        evaluatedPriority?.score ?? Number(report.priorityScore) ?? 50
-      );
+      const fallbackScore =
+        typeof report.priorityScore === "number" &&
+        Number.isFinite(report.priorityScore)
+          ? report.priorityScore
+          : 50;
+      setNextPriorityScore(evaluatedPriority?.score ?? fallbackScore);
       setUpdateMessage("");
       setHistoryLoading(true);
       try {
@@ -147,11 +167,16 @@ export function AdminDashboardPage() {
     const match = enrichedReports.find(
       ({ report }) => (report.reportId || report.id) === inspectId
     );
-    if (match) {
+    if (!match) return;
+
+    const timer = window.setTimeout(() => {
       openInspector(match.report, match.priority);
-      searchParams.delete("inspect");
-      setSearchParams(searchParams, { replace: true });
-    }
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("inspect");
+      setSearchParams(nextParams, { replace: true });
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [searchParams, setSearchParams, enrichedReports, openInspector]);
 
   const stats = useMemo(() => summarizeReportMetrics(reports), [reports]);
@@ -208,8 +233,19 @@ export function AdminDashboardPage() {
       .sort((a, b) => b.value - a.value);
   }, [reports]);
 
+  useEffect(() => {
+    if (!selectedReport) return;
+    function onKeyDown(e) {
+      if (e.key === "Escape" && !updating) {
+        setSelectedReport(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedReport, updating]);
+
   const filteredRows = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     const rows = enrichedReports.filter(({ report, priority }) => {
       if (categoryFilter !== "All" && report.category !== categoryFilter) {
         return false;
@@ -240,7 +276,7 @@ export function AdminDashboardPage() {
     return rows;
   }, [
     enrichedReports,
-    searchQuery,
+    deferredSearchQuery,
     categoryFilter,
     statusFilter,
     priorityFilter,
@@ -749,6 +785,8 @@ export function AdminDashboardPage() {
                   <img
                     src={selectedReport.imageUrl}
                     alt={selectedReport.title}
+                    loading="lazy"
+                    decoding="async"
                     className="max-h-60 w-full object-cover"
                   />
                 </div>

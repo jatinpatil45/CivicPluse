@@ -102,6 +102,17 @@ export function RoleBadge({ role = "citizen" }) {
   );
 }
 
+export function DemoBadge({ className = "" }) {
+  return (
+    <span
+      title="Sample demonstration record (separate from live user submissions)"
+      className={`inline-flex items-center rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 ${className}`}
+    >
+      Demo Data
+    </span>
+  );
+}
+
 export function getCategoryIcon(category) {
   return (CATEGORY_META[category] || CATEGORY_META.Other).icon;
 }

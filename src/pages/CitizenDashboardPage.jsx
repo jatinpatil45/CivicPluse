@@ -26,9 +26,14 @@ import { formatRelativeTime, getInitials } from "../utils/formatters.js";
 import { StatCard } from "../components/common/StatCard.jsx";
 import {
   CategoryBadge,
+  DemoBadge,
   PriorityBadge,
   StatusBadge,
 } from "../components/common/Badges.jsx";
+import {
+  mergeWithDemoReports,
+  mergeWithDemoUpdates,
+} from "../data/demoReports.js";
 import { EmptyState, ErrorBanner } from "../components/common/EmptyState.jsx";
 import { KpiSkeleton, TableSkeleton } from "../components/common/LoadingSkeleton.jsx";
 
@@ -103,9 +108,17 @@ export function CitizenDashboardPage() {
   }, [uid, fetchDashboardData]);
 
   const myStats = useMemo(() => summarizeReportMetrics(myReports), [myReports]);
-  const communityStats = useMemo(
-    () => summarizeReportMetrics(communityReports),
+  const combinedCommunityReports = useMemo(
+    () => mergeWithDemoReports(communityReports, true),
     [communityReports]
+  );
+  const combinedRecentUpdates = useMemo(
+    () => mergeWithDemoUpdates(recentUpdates, true).slice(0, 8),
+    [recentUpdates]
+  );
+  const communityStats = useMemo(
+    () => summarizeReportMetrics(combinedCommunityReports),
+    [combinedCommunityReports]
   );
 
   const ringData = useMemo(() => {
@@ -118,14 +131,14 @@ export function CitizenDashboardPage() {
 
   const reportTitleById = useMemo(() => {
     const map = new Map();
-    for (const r of communityReports) {
+    for (const r of combinedCommunityReports) {
       map.set(r.reportId || r.id, r.title);
     }
     for (const r of myReports) {
       map.set(r.reportId || r.id, r.title);
     }
     return map;
-  }, [communityReports, myReports]);
+  }, [combinedCommunityReports, myReports]);
 
   return (
     <div className="space-y-6">
@@ -349,14 +362,14 @@ export function CitizenDashboardPage() {
                 </Link>
               </div>
 
-              {communityReports.length === 0 ? (
+              {combinedCommunityReports.length === 0 ? (
                 <p className="mt-4 text-sm text-slate-500">
                   No community reports have been submitted yet. Be the first to
                   log an issue!
                 </p>
               ) : (
                 <div className="mt-4 space-y-2.5">
-                  {communityReports.slice(0, 5).map((report) => {
+                  {combinedCommunityReports.slice(0, 5).map((report) => {
                     const reportId = report.reportId || report.id;
                     return (
                       <Link
@@ -364,14 +377,28 @@ export function CitizenDashboardPage() {
                         to={`/reports/${reportId}`}
                         className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-3.5 transition hover:border-teal-300 hover:bg-white"
                       >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-900">
-                            {report.title}
-                          </p>
-                          <p className="mt-0.5 truncate text-xs text-slate-500">
-                            {report.category} · {report.address} ·{" "}
-                            {formatRelativeTime(report.createdAt)}
-                          </p>
+                        <div className="flex items-center gap-3 min-w-0">
+                          {report.imageUrl && (
+                            <img
+                              src={report.imageUrl}
+                              alt={report.title}
+                              loading="lazy"
+                              decoding="async"
+                              className="h-11 w-14 shrink-0 rounded-lg object-cover border border-slate-200"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="truncate text-sm font-semibold text-slate-900">
+                                {report.title}
+                              </p>
+                              {report.isDemo && <DemoBadge />}
+                            </div>
+                            <p className="mt-0.5 truncate text-xs text-slate-500">
+                              {report.category} · {report.address} ·{" "}
+                              {formatRelativeTime(report.createdAt)}
+                            </p>
+                          </div>
                         </div>
                         <div className="flex items-center gap-2.5 shrink-0">
                           <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 border border-slate-200">
@@ -460,22 +487,25 @@ export function CitizenDashboardPage() {
                 <Activity className="h-4 w-4 text-teal-600" />
               </div>
 
-              {recentUpdates.length === 0 ? (
+              {combinedRecentUpdates.length === 0 ? (
                 <p className="mt-4 text-xs leading-relaxed text-slate-500">
                   No official status updates have been published by city
                   administrators yet.
                 </p>
               ) : (
                 <ol className="mt-4 space-y-4 border-l-2 border-slate-100 pl-4">
-                  {recentUpdates.map((upd) => (
+                  {combinedRecentUpdates.map((upd) => (
                     <li key={upd.updateId || upd.id} className="relative">
                       <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-teal-500 ring-4 ring-white" />
-                      <Link
-                        to={`/reports/${upd.reportId}`}
-                        className="text-xs font-bold text-navy-900 hover:text-teal-700 line-clamp-1"
-                      >
-                        {reportTitleById.get(upd.reportId) || `Report #${upd.reportId.slice(0, 6)}`}
-                      </Link>
+                      <div className="flex items-center gap-1.5">
+                        <Link
+                          to={`/reports/${upd.reportId}`}
+                          className="text-xs font-bold text-navy-900 hover:text-teal-700 line-clamp-1"
+                        >
+                          {reportTitleById.get(upd.reportId) || `Report #${upd.reportId.slice(0, 6)}`}
+                        </Link>
+                        {upd.isDemo && <DemoBadge />}
+                      </div>
                       <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
                         <span>{upd.oldStatus}</span>
                         <span>→</span>

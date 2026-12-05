@@ -37,8 +37,15 @@ import {
 import {
   CategoryBadge,
   CategoryIcon,
+  DemoBadge,
   StatusBadge,
 } from "../components/common/Badges.jsx";
+import {
+  getDemoReportById,
+  getDemoUpdatesByReportId,
+  isDemoReportId,
+  mergeWithDemoReports,
+} from "../data/demoReports.js";
 import { PriorityBreakdownCard } from "../components/common/PriorityBreakdownCard.jsx";
 import { ReportMiniMap } from "../components/map/ReportMiniMap.jsx";
 import { EmptyState, ErrorBanner } from "../components/common/EmptyState.jsx";
@@ -69,6 +76,21 @@ export function ReportDetailsPage() {
 
   const fetchDetailsBundle = useCallback(async () => {
     if (!reportId) return null;
+
+    if (isDemoReportId(reportId)) {
+      const demoDoc = getDemoReportById(reportId);
+      const demoUpdates = getDemoUpdatesByReportId(reportId);
+      const liveRecent = await getReportsSnapshot({ limitCount: 150 }).catch(
+        () => []
+      );
+      return {
+        reportDoc: demoDoc,
+        updatesList: demoUpdates,
+        allRecent: mergeWithDemoReports(liveRecent, true),
+        voted: false,
+      };
+    }
+
     const [reportDoc, updatesList, allRecent] = await Promise.all([
       getReportById(reportId),
       getReportUpdates(reportId, { limitCount: 50 }).catch(() => []),
@@ -136,7 +158,8 @@ export function ReportDetailsPage() {
     return evaluateSmartPriority(report, contextReports);
   }, [report, contextReports]);
 
-  const isOwner = Boolean(user?.uid && report?.userId === user.uid);
+  const isDemo = Boolean(report?.isDemo);
+  const isOwner = Boolean(!isDemo && user?.uid && report?.userId === user.uid);
   const canCitizenEdit =
     isOwner && CITIZEN_EDITABLE_STATUSES.includes(report?.status);
 
@@ -283,7 +306,7 @@ export function ReportDetailsPage() {
               Edit My Report
             </button>
           )}
-          {isAdmin && (
+          {isAdmin && !isDemo && (
             <Link
               to={`/admin?inspect=${encodeURIComponent(report.reportId || reportId)}`}
               className="civic-btn-primary py-2 px-3.5 text-xs"
@@ -367,6 +390,7 @@ export function ReportDetailsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={report.status} />
               <CategoryBadge category={report.category} />
+              {isDemo && <DemoBadge />}
               {report.duplicateOf && (
                 <Link
                   to={`/reports/${report.duplicateOf}`}
@@ -441,7 +465,11 @@ export function ReportDetailsPage() {
                 </div>
               </div>
 
-              {!isAuthenticated ? (
+              {isDemo ? (
+                <span className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-700">
+                  Sample demo record (read-only)
+                </span>
+              ) : !isAuthenticated ? (
                 <Link to="/login" className="civic-btn-primary">
                   Sign In to Support
                 </Link>

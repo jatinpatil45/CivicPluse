@@ -8,6 +8,8 @@ import {
 import { auth, getEnvVar, isStorageEnabled, storage } from "./firebase.js";
 
 export const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_INLINE_DATA_URL_LENGTH = 220000; // Safe margin below 250 KB Firestore rule cap
+const INLINE_MAX_DIMENSION_PX = 960;
 
 export const ALLOWED_IMAGE_MIME_TYPES = Object.freeze([
   "image/jpeg",
@@ -133,12 +135,92 @@ export function getStorageCapabilityStatus() {
   }
 
   return {
-    mode: "image-optional",
+    mode: "inline-compressed",
     firebaseStorageEnabled: false,
     cloudinaryFallbackReady: false,
     maxSizeBytes: MAX_IMAGE_SIZE_BYTES,
     allowedMimeTypes: ALLOWED_IMAGE_MIME_TYPES,
   };
+}
+
+/**
+ * Compresses a validated raster image in the browser via HTML5 Canvas into a
+ * compact JPEG data URL (<= 220 KB) so photo attachments work cleanly on the
+ * free Firebase Spark plan without external storage billing or setup.
+ */
+export async function compressImageToDataUrl(file) {
+  validateReportImageFile(file);
+
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    throw createStorageError(
+      "civicpulse/storage-unavailable",
+      "Inline image compression is only available in browser environments."
+    );
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const imageEl = new Image();
+      imageEl.onload = () => resolve(imageEl);
+      imageEl.onerror = () =>
+        reject(
+          createStorageError(
+            "civicpulse/invalid-image",
+            "Could not decode the selected image file."
+          )
+        );
+      imageEl.src = objectUrl;
+    });
+
+    const scale = Math.min(
+      1,
+      INLINE_MAX_DIMENSION_PX / Math.max(img.width || 1, img.height || 1)
+    );
+    let targetW = Math.max(1, Math.round(img.width * scale));
+    let targetH = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw createStorageError(
+        "civicpulse/storage-unavailable",
+        "Browser canvas context unavailable for image compression."
+      );
+    }
+
+    const qualitySteps = [0.78, 0.64, 0.5, 0.38];
+    let dataUrl = "";
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      ctx.clearRect(0, 0, targetW, targetH);
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      for (const quality of qualitySteps) {
+        dataUrl = canvas.toDataURL("image/jpeg", quality);
+        if (dataUrl.length <= MAX_INLINE_DATA_URL_LENGTH) {
+          return {
+            provider: "inline-compressed",
+            imageUrl: dataUrl,
+            storagePath: null,
+          };
+        }
+      }
+
+      // Reduce dimensions further if the photo is unusually dense
+      targetW = Math.max(1, Math.round(targetW * 0.7));
+      targetH = Math.max(1, Math.round(targetH * 0.7));
+    }
+
+    throw createStorageError(
+      "civicpulse/image-too-large",
+      "Could not compress image under the Spark-plan size limit. Please choose a smaller photo."
+    );
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 /**
@@ -233,10 +315,10 @@ export async function uploadReportImage({
     if (isCloudinaryFallbackConfigured()) {
       return uploadToCloudinaryFallback(file);
     }
-    throw createStorageError(
-      "civicpulse/storage-unavailable",
-      "Firebase Storage is disabled or unavailable on the current plan. Configure Cloudinary fallback or submit the report without an image."
-    );
+    if (typeof onProgress === "function") onProgress(50);
+    const compressed = await compressImageToDataUrl(file);
+    if (typeof onProgress === "function") onProgress(100);
+    return compressed;
   }
 
   const storagePath = buildReportImagePath({
@@ -286,11 +368,7 @@ export async function uploadReportImage({
       if (isCloudinaryFallbackConfigured()) {
         return uploadToCloudinaryFallback(file);
       }
-      throw createStorageError(
-        "civicpulse/storage-unavailable",
-        "Firebase Storage bucket is not provisioned on this plan. Enable Storage (Blaze plan), configure Cloudinary fallback, or allow image-optional reports.",
-        error
-      );
+      return compressImageToDataUrl(file);
     }
     throw error;
   }

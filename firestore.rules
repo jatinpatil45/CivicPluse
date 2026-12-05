@@ -47,6 +47,25 @@ service cloud.firestore {
       );
     }
 
+    /**
+     * Allows either a standard HTTPS image URL (Firebase Storage / Cloudinary)
+     * or a client-compressed raster data URL (JPEG/PNG/WebP <= 250 KB) so photo
+     * uploads work cleanly on the free Spark plan without risking XSS (SVGs blocked).
+     */
+    function isValidOptionalReportImageUrl(value) {
+      return isValidOptionalHttpsUrl(value) || (
+        value is string &&
+        value.size() > 30 &&
+        value.size() <= 250000 &&
+        value.split(',').size() == 2 &&
+        value.split(',')[0] in [
+          'data:image/jpeg;base64',
+          'data:image/png;base64',
+          'data:image/webp;base64'
+        ]
+      );
+    }
+
     function isValidCategory(category) {
       return category in [
         'Roads',
@@ -110,7 +129,7 @@ service cloud.firestore {
         isValidLatitude(request.resource.data.latitude) &&
         isValidLongitude(request.resource.data.longitude) &&
         isValidNonEmptyString(request.resource.data.address, 3, 300) &&
-        isValidOptionalHttpsUrl(request.resource.data.imageUrl) &&
+        isValidOptionalReportImageUrl(request.resource.data.imageUrl) &&
         request.resource.data.updatedAt == request.time;
     }
 
@@ -292,7 +311,7 @@ service cloud.firestore {
         isValidLatitude(request.resource.data.latitude) &&
         isValidLongitude(request.resource.data.longitude) &&
         isValidNonEmptyString(request.resource.data.address, 3, 300) &&
-        isValidOptionalHttpsUrl(request.resource.data.imageUrl) &&
+        isValidOptionalReportImageUrl(request.resource.data.imageUrl) &&
         isValidScoreScale(request.resource.data.severity) &&
         isValidScoreScale(request.resource.data.urgency) &&
         request.resource.data.priorityScore == (

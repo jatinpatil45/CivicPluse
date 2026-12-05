@@ -158,6 +158,13 @@ function validateScoreScale(value, fieldName, range) {
   return value;
 }
 
+const MAX_INLINE_IMAGE_DATA_URL_LENGTH = 250000;
+const ALLOWED_INLINE_IMAGE_PREFIXES = new Set([
+  "data:image/jpeg;base64",
+  "data:image/png;base64",
+  "data:image/webp;base64",
+]);
+
 function sanitizeImageUrl(imageUrl) {
   if (imageUrl === undefined || imageUrl === null || imageUrl === "") {
     return null;
@@ -166,13 +173,37 @@ function sanitizeImageUrl(imageUrl) {
     throw createError("civicpulse/validation-error", "imageUrl must be a string or null.");
   }
   const trimmed = imageUrl.trim();
-  if (trimmed.length > 2048 || !trimmed.startsWith("https://")) {
+
+  if (trimmed.startsWith("https://")) {
+    if (trimmed.length > 2048) {
+      throw createError(
+        "civicpulse/validation-error",
+        "imageUrl HTTPS link must be at most 2048 characters."
+      );
+    }
+    return trimmed;
+  }
+
+  if (trimmed.startsWith("data:image/")) {
+    const parts = trimmed.split(",");
+    if (
+      parts.length === 2 &&
+      ALLOWED_INLINE_IMAGE_PREFIXES.has(parts[0]) &&
+      trimmed.length > 30 &&
+      trimmed.length <= MAX_INLINE_IMAGE_DATA_URL_LENGTH
+    ) {
+      return trimmed;
+    }
     throw createError(
       "civicpulse/validation-error",
-      "imageUrl must be a valid HTTPS URL (max 2048 characters)."
+      "Inline image must be a compressed JPEG, PNG, or WebP photo under 250 KB."
     );
   }
-  return trimmed;
+
+  throw createError(
+    "civicpulse/validation-error",
+    "imageUrl must be a valid HTTPS URL or compressed raster image."
+  );
 }
 
 /**

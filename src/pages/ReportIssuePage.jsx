@@ -18,7 +18,6 @@ import {
   URGENCY_LABELS,
   createReport,
   getReportsSnapshot,
-  getStorageCapabilityStatus,
   uploadReportImage,
   validateReportImageFile,
 } from "../services/firebase/index.js";
@@ -51,8 +50,6 @@ export function ReportIssuePage() {
   const [existingReports, setExistingReports] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
-
-  const storageCap = useMemo(() => getStorageCapabilityStatus(), []);
 
   // Load recent reports once for duplicate suggestions & nearby frequency priority factor.
   useEffect(() => {
@@ -535,19 +532,11 @@ export function ReportIssuePage() {
                 </h2>
                 <p className="text-xs text-slate-500">
                   JPEG, PNG, or WebP · Max{" "}
-                  {MAX_IMAGE_SIZE_BYTES / (1024 * 1024)} MB
+                  {MAX_IMAGE_SIZE_BYTES / (1024 * 1024)} MB (auto-optimized)
                 </p>
               </div>
-              <ImagePlus className="h-4 w-4 text-teal-600" />
+              <ImagePlus className="h-4 w-4 text-teal-600" aria-hidden="true" />
             </div>
-
-            {storageCap.mode === "image-optional" && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-                Firebase Storage is currently disabled in `.env`. You can submit
-                this report without an image or configure Storage / Cloudinary in
-                `FIREBASE_SETUP.md`.
-              </div>
-            )}
 
             {imagePreviewUrl ? (
               <div className="relative overflow-hidden rounded-2xl border border-slate-200">

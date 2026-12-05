@@ -308,15 +308,17 @@ export function ReportDetailsPage() {
                   alt={report.title}
                   className="max-h-80 w-full object-cover"
                 />
-                <a
-                  href={report.imageUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-lg bg-navy-950/75 px-2.5 py-1.5 text-xs font-semibold text-white backdrop-blur-xs hover:bg-navy-950"
-                >
-                  Open Full Photo
-                  <ExternalLink className="h-3 w-3" />
-                </a>
+                {report.imageUrl.startsWith("https://") && (
+                  <a
+                    href={report.imageUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-lg bg-navy-950/75 px-2.5 py-1.5 text-xs font-semibold text-white backdrop-blur-xs hover:bg-navy-950"
+                  >
+                    Open Full Photo
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                )}
               </div>
             ) : (
               <div className="flex h-56 flex-col items-center justify-center bg-gradient-to-br from-navy-900 to-navy-800 text-teal-300">

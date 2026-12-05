@@ -45,4 +45,12 @@ describe("Firebase Security Rules Static Regression Audit", () => {
     assert.match(storageRules, /allow\s+list:\s*if\s+false;/);
     assert.match(storageRules, /allow\s+update:\s*if\s+false;/);
   });
+
+  it("caps inline report image data URLs to 250 KB raster formats and blocks SVGs in firestore.rules", () => {
+    assert.match(firestoreRules, /value\.size\(\) <= 250000/);
+    assert.match(firestoreRules, /'data:image\/jpeg;base64'/);
+    assert.match(firestoreRules, /'data:image\/png;base64'/);
+    assert.match(firestoreRules, /'data:image\/webp;base64'/);
+    assert.doesNotMatch(firestoreRules, /data:image\/svg/i);
+  });
 });

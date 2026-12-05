@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Environment variables (never commit real local env files)
+.env
+.env.local
+.env.*.local
+
+# Firebase CLI & emulator artifacts
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+pubsub-debug.log
+
+# Build outputs
+dist/
+build/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Never commit service account / admin SDK private keys
+*service-account*.json
+*firebase-adminsdk*.json

@@ -1,0 +1,61 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdminClaim() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin'
+      );
+    }
+
+    function isValidReportImage(fileName) {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType in [
+          'image/jpeg',
+          'image/png',
+          'image/webp'
+        ] &&
+        fileName.matches('^[a-zA-Z0-9_-]+\\.(jpg|jpeg|png|webp)$');
+    }
+
+    /**
+     * Scoped report image uploads:
+     *   reports/{userId}/{reportId}/{fileName}
+     *
+     * Security guarantees:
+     * - Only public single-file GET is allowed (directory listing is disabled).
+     * - Only authenticated users may create images under their own `{userId}` path.
+     * - Existing files cannot be overwritten (`allow update: if false` and `resource == null`).
+     * - Strictly limited to JPEG/PNG/WebP images <= 5 MB (SVGs/scripts blocked).
+     */
+    match /reports/{userId}/{reportId}/{fileName} {
+      allow get: if true;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        request.auth.uid == userId &&
+        resource == null &&
+        isValidReportImage(fileName);
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && (
+        request.auth.uid == userId ||
+        isAdminClaim()
+      );
+    }
+
+    // Deny all other paths by default so unauthorized uploads or reads are blocked.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

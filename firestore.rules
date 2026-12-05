@@ -1,0 +1,423 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ========================================================================
+     * HELPER FUNCTIONS
+     * ====================================================================== */
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    /**
+     * Trusted admin verification:
+     * 1. Preferred (zero extra read): Firebase Auth custom claims set via a
+     *    trusted server-side Admin SDK script (`admin: true` or `role: "admin"`).
+     * 2. Spark-plan-compatible trusted fallback: `/users/{uid}.role == "admin"`,
+     *    which NO client can ever create or modify (locked below to `"citizen"`
+     *    on create and immutable on update) and can only be set by a project
+     *    owner in Firebase Console or via Admin SDK.
+     */
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin' ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        )
+      );
+    }
+
+    function isValidNonEmptyString(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    function isValidOptionalHttpsUrl(value) {
+      return value == null || (
+        value is string &&
+        value.size() <= 2048 &&
+        value.matches('^https://.+')
+      );
+    }
+
+    function isValidCategory(category) {
+      return category in [
+        'Roads',
+        'Garbage',
+        'Streetlights',
+        'Water Leakage',
+        'Drainage',
+        'Public Safety',
+        'Other'
+      ];
+    }
+
+    function isValidStatus(status) {
+      return status in [
+        'Pending',
+        'Under Review',
+        'In Progress',
+        'Resolved',
+        'Rejected'
+      ];
+    }
+
+    function isValidScoreScale(value) {
+      return value is int && value >= 1 && value <= 5;
+    }
+
+    function isValidLatitude(lat) {
+      return lat is number && lat >= -90 && lat <= 90;
+    }
+
+    function isValidLongitude(lng) {
+      return lng is number && lng >= -180 && lng <= 180;
+    }
+
+    function isCitizenOwnReportEdit() {
+      return isOwner(resource.data.userId) &&
+        resource.data.status in ['Pending', 'Under Review'] &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title',
+          'description',
+          'category',
+          'latitude',
+          'longitude',
+          'address',
+          'imageUrl',
+          'updatedAt'
+        ]) &&
+        request.resource.data.reportId == resource.data.reportId &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.userName == resource.data.userName &&
+        request.resource.data.severity == resource.data.severity &&
+        request.resource.data.urgency == resource.data.urgency &&
+        request.resource.data.priorityScore == resource.data.priorityScore &&
+        request.resource.data.status == resource.data.status &&
+        request.resource.data.duplicateOf == resource.data.duplicateOf &&
+        request.resource.data.supportCount == resource.data.supportCount &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isValidNonEmptyString(request.resource.data.title, 3, 150) &&
+        isValidNonEmptyString(request.resource.data.description, 10, 3000) &&
+        isValidCategory(request.resource.data.category) &&
+        isValidLatitude(request.resource.data.latitude) &&
+        isValidLongitude(request.resource.data.longitude) &&
+        isValidNonEmptyString(request.resource.data.address, 3, 300) &&
+        isValidOptionalHttpsUrl(request.resource.data.imageUrl) &&
+        request.resource.data.updatedAt == request.time;
+    }
+
+    /**
+     * Prevents citizens from directly editing `supportCount`.
+     * Allows a +/-1 delta ONLY inside an atomic transaction/batch that
+     * simultaneously creates or deletes the caller's deterministic vote doc
+     * `/votes/{reportId}_{uid}`.
+     */
+    function isAtomicVoteCounterUpdate(reportId) {
+      let votePath = /databases/$(database)/documents/votes/$(reportId + '_' + request.auth.uid);
+      return isSignedIn() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['supportCount']) &&
+        request.resource.data.supportCount is int &&
+        (
+          (
+            request.resource.data.supportCount == resource.data.supportCount + 1 &&
+            !exists(votePath) &&
+            existsAfter(votePath)
+          ) ||
+          (
+            request.resource.data.supportCount == resource.data.supportCount - 1 &&
+            request.resource.data.supportCount >= 0 &&
+            exists(votePath) &&
+            !existsAfter(votePath)
+          )
+        );
+    }
+
+    function isAdminReportUpdate(reportId) {
+      return isAdmin() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'severity',
+          'urgency',
+          'priorityScore',
+          'duplicateOf',
+          'category',
+          'updatedAt'
+        ]) &&
+        request.resource.data.reportId == resource.data.reportId &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.userName == resource.data.userName &&
+        request.resource.data.supportCount == resource.data.supportCount &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isValidStatus(request.resource.data.status) &&
+        isValidCategory(request.resource.data.category) &&
+        isValidScoreScale(request.resource.data.severity) &&
+        isValidScoreScale(request.resource.data.urgency) &&
+        request.resource.data.priorityScore is number &&
+        request.resource.data.priorityScore >= 0 &&
+        request.resource.data.priorityScore <= 1000 &&
+        (
+          request.resource.data.duplicateOf == null ||
+          (
+            request.resource.data.duplicateOf is string &&
+            request.resource.data.duplicateOf != reportId &&
+            exists(/databases/$(database)/documents/reports/$(request.resource.data.duplicateOf))
+          )
+        ) &&
+        request.resource.data.updatedAt == request.time;
+    }
+
+    /* ========================================================================
+     * USERS COLLECTION (/users/{userId})
+     * ====================================================================== */
+
+    match /users/{userId} {
+      // Users can read only their own profile; admins can read profiles for moderation.
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Normal registration ALWAYS creates a `citizen` account; self-admin is impossible.
+      allow create: if isOwner(userId) &&
+        request.resource.data.keys().hasOnly([
+          'uid',
+          'name',
+          'email',
+          'role',
+          'photoURL',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'uid',
+          'name',
+          'email',
+          'role',
+          'photoURL',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        request.resource.data.uid == userId &&
+        isValidNonEmptyString(request.resource.data.name, 2, 100) &&
+        isValidNonEmptyString(request.resource.data.email, 3, 254) &&
+        (
+          request.auth.token.email == null ||
+          request.resource.data.email.lower() == request.auth.token.email.lower()
+        ) &&
+        request.resource.data.role == 'citizen' &&
+        isValidOptionalHttpsUrl(request.resource.data.photoURL) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      // Users can update only their own non-privileged profile fields; role is immutable.
+      allow update: if isOwner(userId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name',
+          'photoURL',
+          'updatedAt'
+        ]) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.email == resource.data.email &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isValidNonEmptyString(request.resource.data.name, 2, 100) &&
+        isValidOptionalHttpsUrl(request.resource.data.photoURL) &&
+        request.resource.data.updatedAt == request.time;
+
+      // Prevent client-side profile deletion / role-reset tricks.
+      allow delete: if false;
+    }
+
+    /* ========================================================================
+     * REPORTS COLLECTION (/reports/{reportId})
+     * ====================================================================== */
+
+    match /reports/{reportId} {
+      // Public civic issue reports are readable by all users.
+      allow read: if true;
+
+      // Only authenticated users can submit reports with locked initial state.
+      allow create: if isSignedIn() &&
+        request.resource.data.keys().hasOnly([
+          'reportId',
+          'userId',
+          'userName',
+          'title',
+          'description',
+          'category',
+          'latitude',
+          'longitude',
+          'address',
+          'imageUrl',
+          'severity',
+          'urgency',
+          'priorityScore',
+          'status',
+          'duplicateOf',
+          'supportCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'reportId',
+          'userId',
+          'userName',
+          'title',
+          'description',
+          'category',
+          'latitude',
+          'longitude',
+          'address',
+          'imageUrl',
+          'severity',
+          'urgency',
+          'priorityScore',
+          'status',
+          'duplicateOf',
+          'supportCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        request.resource.data.reportId == reportId &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidNonEmptyString(request.resource.data.userName, 1, 100) &&
+        isValidNonEmptyString(request.resource.data.title, 3, 150) &&
+        isValidNonEmptyString(request.resource.data.description, 10, 3000) &&
+        isValidCategory(request.resource.data.category) &&
+        isValidLatitude(request.resource.data.latitude) &&
+        isValidLongitude(request.resource.data.longitude) &&
+        isValidNonEmptyString(request.resource.data.address, 3, 300) &&
+        isValidOptionalHttpsUrl(request.resource.data.imageUrl) &&
+        isValidScoreScale(request.resource.data.severity) &&
+        isValidScoreScale(request.resource.data.urgency) &&
+        request.resource.data.priorityScore == (
+          request.resource.data.severity * 10 + request.resource.data.urgency * 10
+        ) &&
+        request.resource.data.status == 'Pending' &&
+        request.resource.data.duplicateOf == null &&
+        request.resource.data.supportCount == 0 &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isCitizenOwnReportEdit() ||
+        isAtomicVoteCounterUpdate(reportId) ||
+        isAdminReportUpdate(reportId);
+
+      // Only trusted admins may delete reports (e.g., spam/abuse moderation).
+      allow delete: if isAdmin();
+    }
+
+    /* ========================================================================
+     * VOTES COLLECTION (/votes/{voteId})
+     * Deterministic ID format: {reportId}_{userId}
+     * ====================================================================== */
+
+    match /votes/{voteId} {
+      // Signed-in users can check their own vote status (including non-existent check);
+      // admins can read votes for moderation/auditing.
+      allow get: if isSignedIn() && (
+        (resource == null && voteId.matches('^.+_' + request.auth.uid + '$')) ||
+        (resource != null && resource.data.userId == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      // One vote per user per report, atomically paired with report.supportCount + 1.
+      allow create: if isSignedIn() &&
+        request.resource.data.keys().hasOnly([
+          'voteId',
+          'reportId',
+          'userId',
+          'createdAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'voteId',
+          'reportId',
+          'userId',
+          'createdAt'
+        ]) &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidNonEmptyString(request.resource.data.reportId, 1, 128) &&
+        voteId == request.resource.data.reportId + '_' + request.auth.uid &&
+        request.resource.data.voteId == voteId &&
+        request.resource.data.createdAt == request.time &&
+        exists(/databases/$(database)/documents/reports/$(request.resource.data.reportId)) &&
+        get(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.userId != request.auth.uid &&
+        getAfter(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.supportCount ==
+          get(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.supportCount + 1;
+
+      // Votes are immutable (prevents duplicate/tampered votes).
+      allow update: if false;
+
+      // Owner can remove their own vote atomically with report.supportCount - 1;
+      // admins may clean up votes for deleted/moderated reports.
+      allow delete: if (
+        isSignedIn() &&
+        resource.data.userId == request.auth.uid &&
+        voteId == resource.data.reportId + '_' + request.auth.uid &&
+        exists(/databases/$(database)/documents/reports/$(resource.data.reportId)) &&
+        getAfter(/databases/$(database)/documents/reports/$(resource.data.reportId)).data.supportCount ==
+          get(/databases/$(database)/documents/reports/$(resource.data.reportId)).data.supportCount - 1
+      ) || isAdmin();
+    }
+
+    /* ========================================================================
+     * OFFICIAL STATUS UPDATES COLLECTION (/updates/{updateId})
+     * ====================================================================== */
+
+    match /updates/{updateId} {
+      // Official status history on public reports is publicly readable.
+      allow read: if true;
+
+      // Only trusted admins can publish official status updates.
+      allow create: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'updateId',
+          'reportId',
+          'message',
+          'oldStatus',
+          'newStatus',
+          'updatedBy',
+          'createdAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'updateId',
+          'reportId',
+          'message',
+          'oldStatus',
+          'newStatus',
+          'updatedBy',
+          'createdAt'
+        ]) &&
+        request.resource.data.updateId == updateId &&
+        request.resource.data.updatedBy == request.auth.uid &&
+        isValidNonEmptyString(request.resource.data.reportId, 1, 128) &&
+        isValidNonEmptyString(request.resource.data.message, 1, 2000) &&
+        isValidStatus(request.resource.data.oldStatus) &&
+        isValidStatus(request.resource.data.newStatus) &&
+        exists(/databases/$(database)/documents/reports/$(request.resource.data.reportId)) &&
+        request.resource.data.createdAt == request.time;
+
+      // Official audit updates are immutable once created.
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /* ========================================================================
+     * DEFAULT DENY FALLBACK
+     * ====================================================================== */
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
